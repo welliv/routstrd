@@ -3927,7 +3927,7 @@ program
       "  1) lazyrefund/apikeys    - Pseudonymous accounts are kept with the Routstr nodes and are refunded after 5 mins if not used.",
     );
     console.log(
-      "  2) xcashu (coming soon)   - Balances are never kept with the nodes, all balances are refunded in response.",
+      "  2) xcashu                - Balances are never kept with the nodes, all balances are refunded in response.",
     );
     console.log(`\nCurrent mode: ${currentMode}`);
 
@@ -3947,11 +3947,11 @@ program
 
     const selectedMode = modes[selectedIndex];
 
-    if (selectedMode === "xcashu") {
+    if (selectedMode === "xcashu" && !config.pocket) {
       console.log(
-        "\nxcashu mode is coming soon! Only lazyrefund/apikeys is available at this time.",
+        "\nxcashu pays every request with a fresh token from the daemon wallet and takes the change back.\n" +
+          "Tip: set `pocket` in config to pay from a per-key Cashu pocket instead.",
       );
-      return;
     }
 
     if (selectedMode === currentMode) {

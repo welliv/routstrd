@@ -18,6 +18,7 @@ import type { HistoryEntry } from "@cashu/coco-core";
 import { logger } from "../../utils/logger";
 import { VERSION } from "../../version";
 import type { ClientMode } from "../../utils/config";
+import { PocketRefusalError, pocketRequestContext } from "../wallet/pocket-adapter";
 import { isUpdateStateApplicable, readUpdateState, type UpdateState } from "../../utils/update-state";
 import { loadDaemonConfig, loadDaemonConfigSync, saveDaemonConfig } from "../config-store";
 import {
@@ -2738,7 +2739,7 @@ export function createDaemonRequestHandler(deps: {
       );
 
       handedToSdk = true;
-      const response = await (deps.routeRequests ?? routeRequests)({
+      const response = await pocketRequestContext.run({ model: modelId }, () => (deps.routeRequests ?? routeRequests)({
         lifecycle, requestLifecycleDriver: deps.requestLifecycleDriver, signal: abortController.signal,
         modelId,
         requestBody,
@@ -2763,7 +2764,7 @@ export function createDaemonRequestHandler(deps: {
         ...(deps.routstrModelsPubkey
           ? { routstrModelsPubkey: deps.routstrModelsPubkey }
           : {}),
-      });
+      }));
 
       if (abortController.signal.aborted || res.destroyed) {
         await response.body?.cancel().catch(() => {});
@@ -2836,6 +2837,14 @@ export function createDaemonRequestHandler(deps: {
       reqLogger.error(`Error: ${message}`);
       if (!handedToSdk) await finishLocal(error instanceof InsufficientBalanceError ? 402 : 500, "Local inference preparation failed.");
       if (res.headersSent || res.destroyed) { res.destroy(); return; }
+
+      if (error instanceof PocketRefusalError) {
+        // A pocket key rule refused before any ecash left the pocket: pass
+        // the key's own reason on, OpenAI-style.
+        res.writeHead(error.status, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: { message: message, type: "pocket_error", code: error.code } }));
+        return;
+      }
 
       if (error instanceof InsufficientBalanceError) {
         const balanceError = error as {

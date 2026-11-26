@@ -52,6 +52,7 @@ import {
   createShardedDiscoveryAdapter,
 } from "@routstr/sdk/storage/bun";
 import { createWalletAdapter } from "./wallet";
+import { createPocketWalletAdapter } from "./wallet/pocket-adapter";
 import type { AutoRefillConfig } from "./wallet/auto-refill";
 import { recoverParkedTokens } from "./wallet/parked-tokens";
 import { createModelService } from "./models";
@@ -198,11 +199,19 @@ export async function runDaemon(argv: string[] = process.argv): Promise<void> {
     return undefined;
   };
 
-  const walletAdapter = await createWalletAdapter({
+  const daemonWalletAdapter = await createWalletAdapter({
     walletClient,
     getAutoRefillConfig,
     nwcConnectionString: config.nwc?.connectionString,
   });
+  // Per-key pocket: the SDK's sends and change go to the key proxy.
+  if (config.pocket && (config.mode || "apikeys") !== "xcashu") {
+    logger.warn("[pocket] config.pocket is set but mode is not xcashu; ignoring it");
+  }
+  const walletAdapter =
+    config.pocket && config.mode === "xcashu"
+      ? await createPocketWalletAdapter(daemonWalletAdapter, config.pocket)
+      : daemonWalletAdapter;
 
   const refundClient = new RoutstrClient(
     walletAdapter,

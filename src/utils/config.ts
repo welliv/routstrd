@@ -13,8 +13,8 @@ export const REQUEST_RESPONSE_LOGS_DIR = `${CONFIG_DIR}/request-response-logs`;
  *
  * Declared once, in config, because that is where it is persisted and where
  * the CLI writes it. `apikeys` keeps a pseudonymous balance with each Routstr
- * node and refunds unused credit; `xcashu` is reserved (the CLI refuses to
- * select it and the daemon does not branch on it yet).
+ * node and refunds unused credit; `xcashu` pays every request with a token
+ * and takes the change back in the response, so no balance stays with nodes.
  *
  * `lazyrefund` was a member here for a while, but nothing ever persisted it -
  * it is only a prose alias for `apikeys` in `routstrd mode` and SKILL.md, so
@@ -98,6 +98,12 @@ export interface RoutstrdConfig {
   relays?: string[];
   /** NWC integration configuration */
   nwc?: NwcConfig;
+  /**
+   * Pay each request from a per-key Cashu pocket served by a `key proxy`
+   * (cdk nwc-policy-cli). Needs `mode: "xcashu"`. See
+   * src/daemon/wallet/pocket-adapter.ts.
+   */
+  pocket?: { url: string; apiKeyFile?: string; apiKey?: string };
   /** Scheduled refresh job settings (see AutoRefreshConfig). */
   autoRefresh?: AutoRefreshConfig;
   /**
